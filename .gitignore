@@ -1,0 +1,8 @@
+# Personal: secret code, local paths, received files
+config.json
+Received/
+
+__pycache__/
+*.pyc
+*.lnk
+.claude/

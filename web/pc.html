@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iPhone Transfer</title>
+<link rel="icon" type="image/png" href="/icon.png">
+<style>
+  :root {
+    --bg: #f2f4f8; --card: #ffffff; --text: #141b2b; --muted: #636d80; --line: #e2e6ee;
+    --accent: #2f6df6; --accent-ink: #ffffff; --ok: #188a4a; --bad: #cf3d3d; --warn: #a86400;
+    --track: #e4e8f0; --hover: #f5f7fb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e131d; --card: #171e2c; --text: #eef2f9; --muted: #98a3b8; --line: #263043;
+      --accent: #5b8cff; --accent-ink: #0b1020; --ok: #4cc38a; --bad: #ff8080; --warn: #f0b354;
+      --track: #2a3447; --hover: #1d2638;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  }
+  [hidden] { display: none !important; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 22px 24px 28px; }
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+  header img { width: 44px; height: 44px; border-radius: 11px; }
+  h1 { font-size: 21px; margin: 0; letter-spacing: -0.01em; }
+  header p { margin: 0; color: var(--muted); font-size: 13.5px; }
+  #totals { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+  #totals b { display: block; color: var(--text); font-size: 17px; }
+
+  #offline {
+    background: var(--bad); color: #fff; padding: 10px 16px; border-radius: 12px; margin-bottom: 14px; font-weight: 600;
+  }
+  .grid { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 18px; align-items: start; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+
+  #qr { background: #fff; border-radius: 14px; padding: 6px; border: 1px solid var(--line); aspect-ratio: 1; display: grid; place-items: center; }
+  #qr svg { width: 100%; height: 100%; display: block; }
+  #qr .none { color: #636d80; padding: 24px; text-align: center; }
+  #url { font: 13px/1.4 "Cascadia Mono", Consolas, monospace; color: var(--muted); text-align: center; margin: 10px 0 0; word-break: break-all; user-select: all; }
+  #phone { margin: 10px 0 0; text-align: center; font-size: 13.5px; font-weight: 600; color: var(--muted); }
+  #phone::before { content: "●"; margin-right: 6px; font-size: 11px; vertical-align: 1px; }
+  #phone[data-state="none"] { font-weight: 400; }
+  #phone[data-state="none"]::before { content: "○"; }
+  #phone[data-state="ok"] { color: var(--ok); }
+  #phone[data-state="warn"] { color: var(--warn); }
+  .other { margin-top: 10px; font-size: 13px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+  select { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; }
+  ol { margin: 16px 0 0; padding: 0; list-style: none; counter-reset: n; }
+  ol li { counter-increment: n; display: flex; gap: 10px; padding: 5px 0; }
+  ol li::before {
+    content: counter(n); flex: none; width: 22px; height: 22px; border-radius: 50%; margin-top: 1px;
+    background: var(--accent); color: var(--accent-ink); font-size: 12.5px; font-weight: 700; display: grid; place-items: center;
+  }
+  .tip { margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13.5px; }
+  .tip b { color: var(--text); font-weight: 600; }
+
+  .dest { display: flex; gap: 16px; align-items: center; }
+  .dest .where { flex: 1; min-width: 0; }
+  #dest { font-weight: 600; overflow-wrap: anywhere; }
+  .muted { color: var(--muted); font-size: 13.5px; }
+  .buttons { display: flex; gap: 8px; flex: none; }
+  button {
+    font: inherit; font-weight: 600; padding: 9px 14px; border-radius: 10px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--card); color: var(--text);
+  }
+  button:hover { background: var(--hover); }
+  button.go { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  button.go:hover { filter: brightness(1.08); background: var(--accent); }
+  button:disabled { opacity: .55; cursor: default; }
+  .check { display: flex; gap: 8px; align-items: center; margin: 14px 0 0; color: var(--muted); font-size: 13.5px; cursor: pointer; }
+  .check input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
+
+  .listhead { display: flex; align-items: baseline; gap: 10px; margin: 22px 0 10px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .listhead h2 { margin: 0; }
+  #live { margin-left: auto; color: var(--accent); font-weight: 600; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  #empty { color: var(--muted); padding: 34px 0 30px; text-align: center; }
+  #empty b { display: block; color: var(--text); font-size: 16px; margin-bottom: 4px; }
+  #list { list-style: none; margin: 0 -8px; padding: 0; max-height: calc(100vh - 330px); min-height: 120px; overflow-y: auto; }
+  #list li { display: flex; gap: 12px; align-items: center; padding: 9px 8px; border-radius: 10px; }
+  #list li + li { margin-top: 1px; }
+  #list li[data-status="done"] { cursor: pointer; }
+  #list li[data-status="done"]:hover { background: var(--hover); }
+  .ico { flex: none; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--track); font-size: 15px; font-weight: 700; }
+  li[data-status="done"] .ico { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+  li[data-status="error"] .ico { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
+  li[data-status="paused"] .ico { color: var(--warn); }
+  .mid { flex: 1; min-width: 0; }
+  .name { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .state { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  li[data-status="error"] .state { color: var(--bad); }
+  li[data-status="paused"] .state { color: var(--warn); }
+  .bar { height: 5px; border-radius: 99px; background: var(--track); overflow: hidden; margin: 5px 0 3px; }
+  .bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; transition: width .5s linear; }
+  li[data-status="done"] .bar, li[data-status="error"] .bar { display: none; }
+  li[data-status="paused"] .bar i { background: var(--warn); }
+  .when { flex: none; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  #toast {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--text); color: var(--bg);
+    padding: 10px 16px; border-radius: 12px; font-weight: 600; box-shadow: 0 10px 30px -10px rgba(0,0,0,.5);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="/icon.png" alt="">
+    <div>
+      <h1>iPhone Transfer</h1>
+      <p>to <span id="pcname">this PC</span>, over Wi-Fi</p>
+    </div>
+    <div id="totals"></div>
+  </header>
+
+  <div id="offline" hidden>The app has stopped. Start it again, then reload this window.</div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>On the iPhone</h2>
+      <div id="qr"><div class="none">Looking for the network…</div></div>
+      <p id="url"></p>
+      <p id="phone" data-state="none">Waiting for a phone…</p>
+      <label class="other" id="other" hidden>Other PC address <select id="ips"></select></label>
+      <ol>
+        <li>Open the Camera and point it at this code.</li>
+        <li>Tap the yellow link that appears.</li>
+        <li>Pick your photos, files or a folder.</li>
+      </ol>
+      <p class="tip">The iPhone and the PC must be on the <b>same Wi-Fi</b>. On the iPhone, “Share” then “Add to Home Screen” keeps the page handy for next time.</p>
+    </section>
+
+    <section class="card">
+      <div class="dest">
+        <div class="where">
+          <h2 style="margin-bottom:4px">Destination folder</h2>
+          <div id="dest">…</div>
+          <div class="muted" id="free"></div>
+        </div>
+        <div class="buttons">
+          <button id="open" class="go">Open folder</button>
+          <button id="choose">Change…</button>
+        </div>
+      </div>
+      <label class="check"><input type="checkbox" id="unzip"> Automatically unzip received .zip files (handy for a folder compressed on the iPhone)</label>
+
+      <div class="listhead"><h2>Received</h2><span id="live"></span></div>
+      <div id="empty"><b>Waiting for the first file</b>Files will appear here as they arrive.</div>
+      <ul id="list"></ul>
+    </section>
+  </div>
+</div>
+<div id="toast" hidden></div>
+
+<script>
+const BOOT = /*BOOT*/null;
+const $ = id => document.getElementById(id);
+const api = (path, method = "GET") =>
+  fetch("/api/" + path, { method, headers: { "X-Token": BOOT.token }, cache: "no-store" });
+
+let chosenIp = null, shownUrl = null, lastRows = "", lastSum = null, lastTick = 0;
+const rowEls = new Map();
+
+function fmtSize(n) {
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let i = 0;
+  while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+  return n.toLocaleString("en-US", { maximumFractionDigits: i > 1 && n < 100 ? 1 : 0 }) + " " + units[i];
+}
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const clock = t => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+let toastTimer;
+function toast(text) {
+  $("toast").textContent = text;
+  $("toast").hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $("toast").hidden = true; }, 3500);
+}
+
+async function showQr(cur) {
+  if (!cur) {
+    $("qr").innerHTML = '<div class="none">No network found.<br>Check that the PC is connected to Wi-Fi.</div>';
+    $("url").textContent = "";
+    return;
+  }
+  $("url").textContent = cur.url;
+  const res = await api("qr?ip=" + encodeURIComponent(cur.ip));
+  if (res.ok && shownUrl === cur.url) $("qr").innerHTML = await res.text();
+}
+
+function makeRow(r) {
+  const li = document.createElement("li");
+  li.dataset.uid = r.uid;
+  li.innerHTML = '<span class="ico"></span><div class="mid"><div class="name"></div><div class="bar"><i></i></div><div class="state"></div></div><span class="when"></span>';
+  return li;
+}
+
+function updateRow(li, r) {
+  const part = r.size ? r.received / r.size : 0;
+  const pct = Math.floor(part * 100);
+  li.dataset.status = r.status;
+  li.title = r.status === "done" ? "Show in Explorer" : "";
+  li.querySelector(".name").textContent = r.name;
+  li.querySelector(".bar i").style.width = (part * 100).toFixed(1) + "%";
+  const ico = li.querySelector(".ico"), state = li.querySelector(".state"), when = li.querySelector(".when");
+  when.textContent = "";
+  if (r.status === "done") {
+    ico.textContent = "✓";
+    state.textContent = fmtSize(r.size) + (r.folder ? " · unzipped folder" : "");
+    when.textContent = clock(r.time);
+  } else if (r.status === "error") {
+    ico.textContent = "!";
+    state.textContent = r.error || "Failed";
+  } else if (r.status === "paused") {
+    ico.textContent = "⏸";
+    state.textContent = `Paused at ${pct}% — resumes when the iPhone returns to the page`;
+  } else {
+    ico.textContent = "↓";
+    state.textContent = `${pct}% · ${fmtSize(r.received)} of ${fmtSize(r.size)}`;
+  }
+}
+
+function drawList(rows) {
+  const list = $("list");
+  const seen = new Set();
+  rows.forEach((r, i) => {
+    let li = rowEls.get(r.uid);
+    if (!li) { li = makeRow(r); rowEls.set(r.uid, li); }
+    updateRow(li, r);
+    if (list.children[i] !== li) list.insertBefore(li, list.children[i] || null);
+    seen.add(r.uid);
+  });
+  for (const [uid, li] of rowEls) {
+    if (!seen.has(uid)) { li.remove(); rowEls.delete(uid); }
+  }
+  $("empty").hidden = rows.length > 0;
+  list.hidden = rows.length === 0;
+}
+
+function render(s) {
+  $("pcname").textContent = s.pc;
+
+  const ips = s.urls.map(u => u.ip);
+  if (!ips.includes(chosenIp)) chosenIp = ips[0] || null;
+  const select = $("ips");
+  if (select.dataset.sig !== ips.join()) {
+    select.dataset.sig = ips.join();
+    select.textContent = "";
+    for (const ip of ips) select.add(new Option(ip, ip));
+  }
+  select.value = chosenIp || "";
+  $("other").hidden = ips.length < 2;
+  const cur = s.urls.find(u => u.ip === chosenIp) || null;
+  const url = cur ? cur.url : "";
+  if (url !== shownUrl) { shownUrl = url; showQr(cur); }
+
+  // Indicator: the last device on the network that reached the PC.
+  const phone = $("phone"), v = (s.visitors || [])[0];
+  if (!v) {
+    phone.dataset.state = "none";
+    phone.textContent = "Waiting for a phone…";
+  } else {
+    const ago = v.ago < 5 ? "just now" : v.ago < 60 ? `${v.ago} s ago`
+      : v.ago < 3600 ? `${Math.floor(v.ago / 60)} min ago` : "over an hour ago";
+    phone.dataset.state = v.http ? "ok" : "warn";
+    phone.textContent = v.http
+      ? `${v.device} connected${v.browser ? ` (${v.browser})` : ""} · ${v.ip} · ${ago}`
+      : `${v.ip} opened a connection without loading the page · ${ago}`;
+  }
+
+  $("dest").textContent = s.dest;
+  $("free").textContent = s.free == null ? "" : fmtSize(s.free) + " free on this disk";
+  if (document.activeElement !== $("unzip")) $("unzip").checked = s.unzip;
+  $("totals").innerHTML = "";
+  if (s.count) {
+    const b = document.createElement("b");
+    b.textContent = plural(s.count, "file received", "files received");
+    $("totals").append(b, fmtSize(s.bytes));
+  }
+
+  // Current speed: bytes received since the last refresh.
+  const now = performance.now();
+  const sum = s.transfers.reduce((acc, r) => acc + r.received, 0);
+  const receiving = s.transfers.filter(r => r.status === "receiving").length;
+  if (receiving && lastSum != null && sum > lastSum) {
+    const speed = (sum - lastSum) / ((now - lastTick) / 1000);
+    $("live").textContent = `Receiving · ${fmtSize(speed)}/s`;
+  } else if (!receiving) {
+    $("live").textContent = "";
+  }
+  lastSum = sum;
+  lastTick = now;
+
+  const sig = JSON.stringify(s.transfers);
+  if (sig !== lastRows) { lastRows = sig; drawList(s.transfers); }
+}
+
+async function tick() {
+  try {
+    const res = await api("state");
+    if (!res.ok) throw new Error("state unavailable");
+    render(await res.json());
+    $("offline").hidden = true;
+  } catch (e) {
+    $("offline").hidden = false;
+  }
+  setTimeout(tick, 700);
+}
+
+async function post(path, button) {
+  if (button) button.disabled = true;
+  try {
+    const res = await api(path, "POST");
+    if (!res.ok) toast((await res.json().catch(() => ({}))).error || "Action failed");
+  } catch (e) {
+    toast("The app is not responding.");
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+$("open").addEventListener("click", e => post("open", e.currentTarget));
+$("choose").addEventListener("click", e => post("choose", e.currentTarget));
+$("unzip").addEventListener("change", e => post("unzip?on=" + (e.target.checked ? 1 : 0)));
+$("ips").addEventListener("change", e => { chosenIp = e.target.value; });
+$("list").addEventListener("click", e => {
+  const li = e.target.closest("li");
+  if (li && li.dataset.status === "done") post("reveal?uid=" + li.dataset.uid);
+});
+
+tick();
+</script>
+</body>
+</html>
