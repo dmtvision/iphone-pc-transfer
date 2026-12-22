@@ -65,3 +65,7 @@ Command line: `python app.py [--port PORT] [--dest FOLDER] [--no-window]`
 ```
 python -m unittest discover tests
 ```
+
+## License
+
+[MIT](LICENSE)
